@@ -33,6 +33,9 @@ def make_all_cases_dtopos(dtopo_dir, dtopo_files, runs_dir, xgeoclaw_path,
     for dtopofile in dtopo_files:
         dtopo_name = os.path.splitext(os.path.split(dtopofile)[-1])[0]
 
+        if '_seismic' in dtopo_dir:
+            dtopo_name += '_seismic'  # useful when comparing to nosubevents
+
         # Create all directories needed first, in case there's a problem:
 
         runs_dir = os.path.abspath(runs_dir)
@@ -63,7 +66,9 @@ def make_all_cases_dtopos(dtopo_dir, dtopo_files, runs_dir, xgeoclaw_path,
 
         # new version makes it clearer there's only one dtopofile:
         case['dtopofile'] = dtopofile
-        case['dtopo_type'] = 3   # only needs to be set if not 3 (the default)
+
+        case['dtopo_type'] = case.get('dtopo_type', 3)  # 3 is default
+                             # might now be set to 4 in setrun_case.py for .nc
 
         if make_plots:
             case['plotdir'] = plotdir
