@@ -574,44 +574,45 @@ def setrun(claw_pkg='geoclaw', case={}):
     topo_data = rundata.topo_data
 
     topofiles = topo_data.topofiles   # empty list initially
-    # for topography, append tuples/lists of the form:
-    #    [topotype, fname]
+    # for topography, append either:
+    #    lists of the form  [topotype, fname] (old style)
+    #    objects of class topotools.TopoFile  (new style, v5.15.0)
 
-    #topodir = '../../topo/topofiles'  # path to topofiles used below
 
-    if 1:
-        # 15-sec topo:
-        topo = topotools.Topography()
-        topo.path = f'{topo_dir}/etopo_2022_NW_Pacific.nc'
-        topo.topo_type = 4  # netCDF
-        topo.crop_extent = domain_extent  # computational domain
-        topo.buffer = 1  # buffer to make sure domain is covered
-        topo.coarsen = 2 # coarsen from 15 arcsec to 30 arcsec
-        topo_data.topofiles.append(topo)
+    # 15-sec topo:
+    topofile = topotools.TopoFile()
+    topofile.path = f'{topo_dir}/etopo_2022_NW_Pacific.nc'
+    topofile.topo_type = 4  # netCDF
+    topofile.crop_extent = domain_extent  # computational domain
+    topofile.buffer = 1  # buffer to make sure domain is covered
+    topofile.coarsen = 2 # coarsen from 15 arcsec to 30 arcsec
+    topo_data.topofiles.append(topofile)
 
     # 3" Coastal Relief Model (CRM vol 8)
-    topo = topotools.Topography()
-    topo.path = f'{topo_dir}/crm_vol8_2025.nc'
-    topo.topo_type = 4  # netCDF
-    topo.crop_extent = extent_6sec
-    topo.buffer = 10  # buffer to make sure refined region is covered
-    topo.coarsen = 2 # coarsen from 3 arcsec to 6 arcsec
-    topo_data.topofiles.append(topo)
+    topofile = topotools.TopoFile()
+    topofile.path = f'{topo_dir}/crm_vol8_2025.nc'
+    topofile.topo_type = 4  # netCDF
+    topofile.crop_extent = extent_6sec
+    topofile.buffer = 20  # buffer to make sure refined region is covered
+    topofile.coarsen = 2 # coarsen from 3 arcsec to 6 arcsec
+    topofile.z_shift = -2.  # approximate adjustment from NAVD88 to MHW
+    topo_data.topofiles.append(topofile)
 
-    topo = topotools.Topography()
-    topo.path = f'{topo_dir}/crm_vol8_2025.nc'
-    topo.topo_type = 4  # netCDF
-    topo.crop_extent = extent_3sec
-    topo.buffer = 10  # buffer to make sure refined region is covered
-    topo.coarsen = 1
-    topo_data.topofiles.append(topo)
+    topofile = topotools.TopoFile()
+    topofile.path = f'{topo_dir}/crm_vol8_2025.nc'
+    topofile.topo_type = 4  # netCDF
+    topofile.crop_extent = extent_3sec
+    topofile.buffer = 20  # buffer to make sure refined region is covered
+    topofile.coarsen = 1  # leave at 3 arcsec
+    topofile.z_shift = -2.  # approximate adjustment from NAVD88 to MHW
+    topo_data.topofiles.append(topofile)
 
 
     # 1/9" CUDEM times: find the ones that intersect the fine-grid region:
             
-    def intersection(topo, extent):
-        topo.read_header()
-        x1t,x2t,y1t,y2t = topo._extent
+    def intersection(topofile, extent):
+        topo = topofile.read_header()
+        x1t,x2t,y1t,y2t = topo.extent
         x1e,x2e,y1e,y2e = extent
 
         x1 = max(x1t, x1e)
@@ -622,32 +623,38 @@ def setrun(claw_pkg='geoclaw', case={}):
         y2 = min(y2t, y2e)
         dy_int = y2 - y1
 
-        if dx_int >= topo._delta[0] and dy_int >= topo._delta[1]:
+        if dx_int >= topo.delta[0] and dy_int >= topo.delta[1]:
             return [x1,x2,y1,y2]
         else:
             return None
 
         
     if 1:
+        # Select only the CUDEM tiles that overlap the 1" refinement region:
         crop_extent = extent_1sec
         tiles = glob.glob(f'{topo_dir}/nc_tiles_topotools/*nc')
         print(f'+++ Found {len(tiles)} 1/9" tiles to check')
 
         # select only the tiles that overlap with crop_extent:
         for tile_path in tiles:
-            topo = topotools.Topography()
-            topo.path = tile_path
-            topo.topo_type = 4  # netCDF
-            intersect_extent = intersection(topo, crop_extent)
+            topofile = topotools.TopoFile()
+            topofile.path = tile_path
+            topofile.topo_type = 4  # netCDF
+            intersect_extent = intersection(topofile, crop_extent)
             if intersect_extent is not None:
                 # intersection of crop_extent with topo is non-empty
-                print(f'+++ adding {tile_path}:\n    {intersect_extent}')
-                topo.crop_extent = intersect_extent
-                topo.coarsen = 9 # coarsen from 1/9 arcsec to 1 arcsec
-                topo.x_align = -124.
-                topo.y_align = 47.
-                topo_data.topofiles.append(topo)
+                print(f'\n+++ adding {tile_path}:\n    {intersect_extent}')
+                topofile.crop_extent = intersect_extent
+                topofile.coarsen = 9 # coarsen from 1/9 arcsec to 1 arcsec
+                topofile.buffer = 1
+                topofile.align = (-124., 46.75)
+                topo_data.topofiles.append(topofile)
 
+                topo = topofile.read_header(apply_settings=True, verbose=True)
+                print(f'*** topo.extent = {topo.extent}')
+
+        print('*** CHECK that the margins above are non-negaitve and/or \n'
+            + '*** the topo.extents printed above overlap a bit at the seams')
 
 
 

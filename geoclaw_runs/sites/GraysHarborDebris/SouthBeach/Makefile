@@ -12,7 +12,7 @@ CLAWMAKE = $(CLAW)/clawutil/src/Makefile.common
 
 CLAW_PKG = geoclaw                  # Clawpack package to use
 
-EXE ?= xgeoclaw
+EXE ?= $(CHT)/geoclaw_runs/xgeoclaw_pre515
 
 SETRUN_FILE = setrun_case.py          # File containing function to make data
 OUTDIR = _output                      # Directory for output
